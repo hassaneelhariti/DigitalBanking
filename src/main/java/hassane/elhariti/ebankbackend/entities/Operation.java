@@ -16,6 +16,9 @@ public class Operation {
     private Date operationDate;
     private double amount;
     private Type operationType;
-    @ManyToOne(cascade = CascadeType.ALL)
+    @ManyToOne
+    @JoinColumn(name = "bank_account_id")
     private BankAccount bankAccount;
+    private String description;
+
 }

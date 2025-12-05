@@ -15,14 +15,15 @@ import java.util.List;
 @Data @NoArgsConstructor
 @AllArgsConstructor
 public class BankAccount {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;
-    private Date createdat;
+    private Date createdate;
     private double balance;
+    @Enumerated(EnumType.STRING) //ou bien @Enumerated(EnumType.ORDINAL)
     private Status accStatus;
-    @ManyToOne(cascade = CascadeType.ALL)
+    @ManyToOne
+    @JoinColumn(name = "customer_id")
     private Customer customer;
-    @OneToMany(cascade = CascadeType.ALL,mappedBy = "bankAccount")
+    @OneToMany(mappedBy = "bankAccount")
     private List<Operation> operations;
 }
