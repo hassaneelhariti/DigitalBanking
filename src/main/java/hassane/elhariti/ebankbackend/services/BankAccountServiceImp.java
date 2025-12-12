@@ -1,6 +1,9 @@
 package hassane.elhariti.ebankbackend.services;
 
+import hassane.elhariti.ebankbackend.dtos.BankAccountDTO;
+import hassane.elhariti.ebankbackend.dtos.CurrentAccountDTO;
 import hassane.elhariti.ebankbackend.dtos.CustomerDTO;
+import hassane.elhariti.ebankbackend.dtos.SavingAccountDTO;
 import hassane.elhariti.ebankbackend.entities.*;
 import hassane.elhariti.ebankbackend.enums.Type;
 import hassane.elhariti.ebankbackend.exceptions.BalanceNotSufficientException;
@@ -39,9 +42,9 @@ public class BankAccountServiceImp implements BankAccountService {
     }
 
     @Override
-    public CurrentAccount saveCurrentAccount(double initialbalance,double overDraft, Long customerId) throws CustomerNotFoundException {
+    public CurrentAccountDTO saveCurrentAccount(double initialbalance, double overDraft, Long customerId) throws CustomerNotFoundException {
         log.info("Saving current bank account with id {}", customerId);
-        CurrentAccount currentAccount =new CurrentAccount();
+        CurrentAccountDTO currentAccount =new CurrentAccountDTO();
         Customer customer= customerRepository.findById(customerId).orElse(null);
         if(customer == null){
             throw new CustomerNotFoundException("Customer with id " + customerId + " not found");
@@ -49,15 +52,15 @@ public class BankAccountServiceImp implements BankAccountService {
         currentAccount.setOverdraft(overDraft);
         currentAccount.setBalance(initialbalance);
         currentAccount.setCreatedate(new Date());
-        currentAccount.setCustomer(customer);
-        bankAccountRepository.save(currentAccount);
+        currentAccount.setCustomer(bankAccountMapperImpl.mapToCustomerDTO(customer));
+        bankAccountRepository.save(bankAccountMapperImpl.mapToCurrentAccount(currentAccount));
         return currentAccount;
     }
 
     @Override
-    public SavingAccount saveSavingAccount(double initialbalance, double interstRate, Long customerId) throws CustomerNotFoundException {
+    public SavingAccountDTO saveSavingAccount(double initialbalance, double interstRate, Long customerId) throws CustomerNotFoundException {
         log.info("Saving current bank account with id {}", customerId);
-        SavingAccount savingAccount =new SavingAccount();
+        SavingAccountDTO savingAccount =new SavingAccountDTO();
         Customer customer= customerRepository.findById(customerId).orElse(null);
         if(customer == null){
             throw new CustomerNotFoundException("Customer with id " + customerId + " not found");
@@ -65,8 +68,8 @@ public class BankAccountServiceImp implements BankAccountService {
         savingAccount.setInerestrate(interstRate);
         savingAccount.setBalance(initialbalance);
         savingAccount.setCreatedate(new Date());
-        savingAccount.setCustomer(customer);
-        bankAccountRepository.save(savingAccount);
+        savingAccount.setCustomer(bankAccountMapperImpl.mapToCustomerDTO(customer));
+        bankAccountRepository.save(bankAccountMapperImpl.mapToSavingAccount(savingAccount));
         return savingAccount;
     }
 
@@ -83,14 +86,37 @@ public class BankAccountServiceImp implements BankAccountService {
     }
 
     @Override
-    public List<BankAccount> listBankAccounts() {
-        return bankAccountRepository.findAll();
+    public List<BankAccountDTO> listBankAccounts() {
+
+        List<BankAccount> bankAccounts= bankAccountRepository.findAll();
+        List<BankAccountDTO> bankAccountDTOs=new ArrayList<>();
+        for (BankAccount bankAccount : bankAccounts){
+            if (bankAccount instanceof SavingAccount){
+                SavingAccount savingAccount=(SavingAccount) bankAccount;
+                SavingAccountDTO savingAccountDTO= bankAccountMapperImpl.mapToSavingAccountDTO(savingAccount);
+                bankAccountDTOs.add(savingAccountDTO);
+            }else if (bankAccount instanceof CurrentAccount){
+                CurrentAccount currentAccount=(CurrentAccount) bankAccount;
+                CurrentAccountDTO currentAccountDTO= bankAccountMapperImpl.mapToCurrentAccountDTO(currentAccount);
+                bankAccountDTOs.add(currentAccountDTO);
+            }
+        }
+        return bankAccountDTOs;
     }
 
     @Override
-    public BankAccount getBankAccountById(Long id) {
+    public BankAccountDTO getBankAccountById(Long id) {
         BankAccount bankAccount = bankAccountRepository.findById(id).orElse(null);
-        return bankAccount;
+        if (bankAccount == null) throw new BankAccountNotFoundException("Bank account with id " + id + " not found");
+        if(bankAccount instanceof CurrentAccount){
+            CurrentAccount currentAccount=(CurrentAccount)bankAccount;
+            return bankAccountMapperImpl.mapToCurrentAccountDTO(currentAccount);
+
+        }else{
+            SavingAccount savingAccount=(SavingAccount)bankAccount;
+            return bankAccountMapperImpl.mapToSavingAccountDTO(savingAccount);
+        }
+
     }
 
     @Override
@@ -108,6 +134,7 @@ public class BankAccountServiceImp implements BankAccountService {
         operation.setAmount(amount);
         operation.setBankAccount(bankAccount);
         operation.setOperationType(Type.DEBIT);
+        operation.setOperationDate(new Date());
         operation.setDescription(description);
         operationRepository.save(operation);
     }
@@ -126,6 +153,7 @@ public class BankAccountServiceImp implements BankAccountService {
         operation.setAmount(amount);
         operation.setBankAccount(bankAccount);
         operation.setOperationType(Type.CREDIT);
+        operation.setOperationDate(new Date());
         operation.setDescription(description);
         operationRepository.save(operation);
     }
@@ -155,5 +183,16 @@ public class BankAccountServiceImp implements BankAccountService {
     @Override
     public void deleteCustomer(long customerId){
         customerRepository.deleteById(customerId);
+    }
+
+    @Override
+    public List<CustomerDTO> searchCustomersbykeyword(String keyword) {
+        List<Customer> customers=customerRepository.searchCustomersbykeyword(keyword);
+        List<CustomerDTO> customerDTOs=new ArrayList<>();
+        for (Customer customer:customers){
+            CustomerDTO customerDTO=bankAccountMapperImpl.mapToCustomerDTO(customer);
+            customerDTOs.add(customerDTO);
+        }
+        return customerDTOs;
     }
 }

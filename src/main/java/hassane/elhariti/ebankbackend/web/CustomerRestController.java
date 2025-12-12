@@ -14,6 +14,7 @@ import java.util.List;
 @RestController
 @AllArgsConstructor
 @Slf4j
+@CrossOrigin
 public class CustomerRestController {
     private BankAccountService bankAccountService;
 
@@ -42,5 +43,10 @@ public class CustomerRestController {
     @DeleteMapping("/customer/delete/{customerId}")
     public void deleteCustomer(@PathVariable long customerId) {
         bankAccountService.deleteCustomer(customerId);
+    }
+
+    @GetMapping("/customers/search")
+    public List<CustomerDTO> searchCustomers(@RequestParam(name = "keyword" ,defaultValue = "") String keyword) {
+        return bankAccountService.searchCustomersbykeyword(keyword);
     }
 }
